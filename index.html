@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>MCB Vehicle Status</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btnMenu" class="icon-btn" aria-label="Menu">
+          <span class="icon">≡</span>
+        </button>
+        <div class="brand">
+          <img class="brand-icon" src="icon-192.png" alt="" />
+          <div class="brand-text">
+            <div class="brand-title">MCB Vehicle Status</div>
+            <div class="brand-sub">Rego & WoF tracking</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnAdd" class="btn primary">
+          <span class="btn-ico">＋</span><span>Add</span>
+        </button>
+      </div>
+    </header>
+
+    <aside id="drawer" class="drawer" aria-hidden="true">
+      <div class="drawer-scrim" id="drawerScrim"></div>
+      <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Menu">
+        <div class="drawer-head">
+          <div class="drawer-title">Menu</div>
+          <button class="icon-btn" id="btnCloseDrawer" aria-label="Close menu"><span class="icon">✕</span></button>
+        </div>
+
+        <div class="drawer-section">
+          <button id="btnExport" class="menu-btn">
+            <span class="menu-ico">⇩</span>
+            <span class="menu-text">
+              <span class="menu-title">Export</span>
+              <span class="menu-sub">Download a JSON backup</span>
+            </span>
+          </button>
+
+          <label class="menu-btn">
+            <span class="menu-ico">⇧</span>
+            <span class="menu-text">
+              <span class="menu-title">Import</span>
+              <span class="menu-sub">Merge from a JSON backup</span>
+            </span>
+            <input id="fileImport" type="file" accept="application/json" hidden />
+          </label>
+
+          <a class="menu-btn" href="https://transact.nzta.govt.nz/transactions/CheckExpiry/entry" target="_blank" rel="noreferrer">
+            <span class="menu-ico">✓</span>
+            <span class="menu-text">
+              <span class="menu-title">NZTA Check expiry</span>
+              <span class="menu-sub">Manual verify Rego/WoF dates</span>
+            </span>
+          </a>
+        </div>
+
+        <div class="drawer-section">
+          <button id="btnClear" class="menu-btn danger">
+            <span class="menu-ico">🗑</span>
+            <span class="menu-text">
+              <span class="menu-title">Clear all data</span>
+              <span class="menu-sub">Deletes all vehicles from this device</span>
+            </span>
+          </button>
+
+          <button id="btnRefreshApp" class="menu-btn">
+            <span class="menu-ico">⟳</span>
+            <span class="menu-text">
+              <span class="menu-title">App refresh</span>
+              <span class="menu-sub">Reload + update cached files</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="drawer-foot">
+          <div class="muted tiny">Stored locally on this device (IndexedDB). No cloud sync.</div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <section class="panel">
+        <div class="toolbar">
+          <div class="field grow">
+            <label for="search">Search</label>
+            <input id="search" placeholder="Plate, owner, nickname…" />
+          </div>
+
+          <div class="field">
+            <label for="filter">Filter</label>
+            <select id="filter">
+              <option value="all">All</option>
+              <option value="due">Due soon (≤30d)</option>
+              <option value="expired">Expired</option>
+              <option value="hold">Rego on hold</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="sort">Sort</label>
+            <select id="sort">
+              <option value="soonest">Soonest expiry</option>
+              <option value="plate">Plate</option>
+              <option value="owner">Owner</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="list" class="list" aria-live="polite"></div>
+        <div id="empty" class="empty hidden">
+          No vehicles yet — hit <b>Add</b>.
+        </div>
+      </section>
+
+      <footer class="footnote">
+        Tip: Use <b>Copy plate</b> to paste into NZTA’s expiry checker faster.
+      </footer>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <dialog id="dlg" class="mcb-modal">
+    <div class="mcb-modal__card">
+      <div class="mcb-modal__head">
+        <div class="mcb-modal__title" id="dlgTitle">Add vehicle</div>
+        <button id="btnClose" class="icon-btn" aria-label="Close"><span class="icon">✕</span></button>
+      </div>
+
+      <form id="form" class="mcb-form">
+        <input type="hidden" id="id" />
+
+        <div class="grid">
+          <div class="field">
+            <label for="owner">Owner name</label>
+            <input id="owner" required placeholder="e.g., Matt Campbell" />
+          </div>
+
+          <div class="field">
+            <label for="plate">Registration (plate)</label>
+            <input id="plate" required placeholder="e.g., ABC123" autocapitalize="characters" />
+          </div>
+
+          <div class="field">
+            <label for="nickname">Nickname (optional)</label>
+            <input id="nickname" placeholder="e.g., Work ute" />
+          </div>
+
+          <div class="field">
+            <label for="regoExpiry">Rego expiry</label>
+            <input id="regoExpiry" type="date" required />
+          </div>
+
+          <div class="field">
+            <label for="wofExpiry">WoF expiry</label>
+            <input id="wofExpiry" type="date" required />
+          </div>
+
+          <div class="field checkbox">
+            <label class="check-row">
+              <input id="regoHold" type="checkbox" />
+              <span>Registration on hold</span>
+            </label>
+            <div class="hint">Mark if the vehicle’s registration is currently on hold.</div>
+          </div>
+
+          <div class="field full">
+            <label for="notes">Notes (optional)</label>
+            <textarea id="notes" rows="3" placeholder="Service notes, tyres, RUC…"></textarea>
+          </div>
+        </div>
+
+        <div class="mcb-modal__actions">
+          <button type="button" class="btn" id="btnCopyPlate">Copy plate</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn danger" id="btnDelete">Delete</button>
+          <button type="submit" class="btn primary" id="btnSave">Save</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
